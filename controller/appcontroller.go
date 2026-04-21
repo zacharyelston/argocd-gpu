@@ -699,6 +699,10 @@ func (ctrl *ApplicationController) getAppHosts(destCluster *appv1.Cluster, a *ap
 		corev1.ResourceStorage: true,
 		corev1.ResourceMemory:  true,
 	}
+	// Helper function to check if a resource name is a GPU resource (vendor-agnostic)
+	isGPUResource := func(name corev1.ResourceName) bool {
+		return strings.Contains(strings.ToLower(string(name)), "gpu")
+	}
 	appPods := map[kube.ResourceKey]bool{}
 	for _, node := range appNodes {
 		if node.Group == "" && node.Kind == kube.PodKind {
@@ -747,7 +751,7 @@ func (ctrl *ApplicationController) getAppHosts(destCluster *appv1.Cluster, a *ap
 
 		for _, pod := range appPods {
 			for name, resource := range pod.ResourceRequests {
-				if !supportedResourceNames[name] {
+				if !supportedResourceNames[name] && !isGPUResource(name) {
 					continue
 				}
 
@@ -759,7 +763,7 @@ func (ctrl *ApplicationController) getAppHosts(destCluster *appv1.Cluster, a *ap
 
 		for _, pod := range neighbors {
 			for name, resource := range pod.ResourceRequests {
-				if !supportedResourceNames[name] || pod.Phase == corev1.PodSucceeded || pod.Phase == corev1.PodFailed {
+				if (!supportedResourceNames[name] && !isGPUResource(name)) || pod.Phase == corev1.PodSucceeded || pod.Phase == corev1.PodFailed {
 					continue
 				}
 				info := resources[name]
@@ -770,7 +774,7 @@ func (ctrl *ApplicationController) getAppHosts(destCluster *appv1.Cluster, a *ap
 
 		var resourcesInfo []appv1.HostResourceInfo
 		for _, info := range resources {
-			if supportedResourceNames[info.ResourceName] && info.Capacity > 0 {
+			if (supportedResourceNames[info.ResourceName] || isGPUResource(info.ResourceName)) && info.Capacity > 0 {
 				resourcesInfo = append(resourcesInfo, info)
 			}
 		}

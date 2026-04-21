@@ -453,10 +453,38 @@ function formatSize(bytes: number) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
-export function formatMetric(name: ResourceName, val: number) {
-    if (name === ResourceName.ResourceStorage || name === ResourceName.ResourceMemory) {
+// Helper function to check if a resource name is a GPU resource (vendor-agnostic)
+function isGPUResourceName(name: string): boolean {
+    return name.toLowerCase().includes('gpu');
+}
+
+// Helper function to map resource name to ResourceName enum
+function mapResourceName(name: string): ResourceName {
+    if (name === 'cpu') return ResourceName.ResourceCPU;
+    if (name === 'memory') return ResourceName.ResourceMemory;
+    if (name === 'storage' || name === 'ephemeral-storage') return ResourceName.ResourceStorage;
+    if (isGPUResourceName(name)) return ResourceName.ResourceGPU;
+    return ResourceName.ResourceCPU; // fallback
+}
+
+// Helper function to get display label for resource
+function getResourceLabel(name: string): string {
+    if (isGPUResourceName(name)) return 'GPU';
+    if (name === 'cpu') return 'CPU';
+    if (name === 'memory') return 'MEM';
+    if (name === 'storage' || name === 'ephemeral-storage') return 'STO';
+    return name.slice(0, 3).toUpperCase();
+}
+
+export function formatMetric(name: ResourceName | string, val: number) {
+    const resourceName = typeof name === 'string' ? mapResourceName(name) : name;
+    if (resourceName === ResourceName.ResourceStorage || resourceName === ResourceName.ResourceMemory) {
         // divide by 1000 to convert "milli bytes" to bytes
         return formatSize(val / 1000);
+    }
+    if (resourceName === ResourceName.ResourceGPU) {
+        // GPU is counted as whole numbers (e.g., 1 GPU, 2 GPUs)
+        return val.toString();
     }
     // cpu millicores
     return (val || '0') + 'm';
@@ -465,13 +493,15 @@ export function formatMetric(name: ResourceName, val: number) {
 function renderStats(info: HostResourceInfo) {
     const neighborsHeight = 100 * (info.requestedByNeighbors / info.capacity);
     const appHeight = 100 * (info.requestedByApp / info.capacity);
+    const resourceLabel = getResourceLabel(info.resourceName);
+    const displayLabel = isGPUResourceName(info.resourceName) ? 'GPU' : info.resourceName.toUpperCase();
     return (
         <div className='pod-view__node__pod__stat' key={info.resourceName}>
             <Tooltip
                 key={info.resourceName}
                 content={
                     <>
-                        <div>{info.resourceName.toUpperCase()}:</div>
+                        <div>{displayLabel}:</div>
                         <div className='pod-view__node__pod__stat-tooltip'>
                             <div>Requests:</div>
                             <div>
@@ -491,7 +521,7 @@ function renderStats(info: HostResourceInfo) {
                     <div className='pod-view__node__pod__stat__bar--fill' style={{bottom: `${neighborsHeight}%`, height: `${appHeight}%`}} />
                 </div>
             </Tooltip>
-            <div className='pod-view__node__label'>{info.resourceName.slice(0, 3).toUpperCase()}</div>
+            <div className='pod-view__node__label'>{resourceLabel}</div>
         </div>
     );
 }

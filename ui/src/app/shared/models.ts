@@ -1081,7 +1081,8 @@ export interface NodeSystemInfo {
 export enum ResourceName {
     ResourceCPU = 'cpu',
     ResourceMemory = 'memory',
-    ResourceStorage = 'storage'
+    ResourceStorage = 'storage',
+    ResourceGPU = 'gpu'
 }
 
 export interface Pod extends ResourceNode {
